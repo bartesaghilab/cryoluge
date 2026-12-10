@@ -8,14 +8,51 @@ from cryoluge.io.bytes_writer import OwnedBytesWriter
 from cryoluge.io.bytes_reader import BytesReader
 
 
-struct FileWriter(
-    BinaryWriter,
-    Movable
+comptime DEFAULT_BUF_SIZE = 16*1024
+
+
+struct FileWriter[origin: Origin](
+    Movable,
+    BinaryWriter
 ):
+    var _fh: Pointer[FileHandle,Self.origin]
+    var _inner: _Inner
+
+    def __init__(out self, ref [Self.origin] fh: FileHandle, *, buf_size: Int = DEFAULT_BUF_SIZE):
+        self._fh = Pointer(to=fh)
+        self._inner = _Inner(fh, buf_size=buf_size)
+
+    def write_bytes(mut self, bytes: Span[Byte,_]):
+        self._inner.write_bytes(bytes)
+
+    def flush(mut self):
+        self._inner.flush()
+
+
+struct OwnedFileWriter(
+    Movable,
+    BinaryWriter
+):
+    var _fh: FileHandle
+    var _inner: _Inner
+
+    def __init__(out self, var fh: FileHandle, *, buf_size: Int = DEFAULT_BUF_SIZE):
+        self._fh = fh^
+        self._inner = _Inner(self._fh, buf_size=buf_size)
+
+    def write_bytes(mut self, bytes: Span[Byte,_]):
+        self._inner.write_bytes(bytes)
+
+    def flush(mut self):
+        self._inner.flush()
+
+
+@fieldwise_init
+struct _Inner(Movable):
     var _fd: RawFileDescriptor
     var _buf: OwnedBytesWriter
 
-    def __init__(out self, fh: FileHandle, *, buf_size: Int = 16*1024) raises:
+    def __init__(out self, fh: FileHandle, *, buf_size: Int = 16*1024):
         self._fd = RawFileDescriptor(c_int(fh.handle))
         self._buf = OwnedBytesWriter(ByteBuffer(buf_size))
 
