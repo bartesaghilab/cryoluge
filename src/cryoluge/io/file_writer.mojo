@@ -17,7 +17,6 @@ struct FileWriter(
 
     def __init__(out self, fh: FileHandle, *, buf_size: Int = 16*1024) raises:
         self._fd = RawFileDescriptor(c_int(fh.handle))
-        # NOTE: _get_raw_fd() is an internal function, and therefore probably unstable?
         self._buf = OwnedBytesWriter(ByteBuffer(buf_size))
 
     def __deinit__(deinit self):

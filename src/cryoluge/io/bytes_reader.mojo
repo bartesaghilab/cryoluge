@@ -1,10 +1,15 @@
 
 from cryoluge.io.binary_reader import BinaryReader
+from cryoluge.io.text_reader import TextReader, Newlines
 
 
 struct BytesReader[
     origin: Origin[mut=False]
-](BinaryReader, Movable):
+](
+    Movable,
+    BinaryReader,
+    TextReader
+):
 
     var buf: Span[Byte, Self.origin]
     var _pos: Int
@@ -76,4 +81,32 @@ struct BytesReader[
         if pos < 0 or pos > self.capacity():
             raise Error(String("Seek overflow: offset_before=", self._pos, ", seek=", offset, ", offset_after=", pos))
         self._pos = pos
-    
+
+    def read_line(mut self) raises -> Optional[String]:
+
+        # check for EOF
+        if self.bytes_remaining() <= 0:
+            return None
+        
+        # to start, assume there are no more newlines and the line is the whole buffer
+        var start = self._pos
+        var line_span = self.span_remaining()
+        self._pos = len(self.buf)
+
+        # scan from the start to find the next newline, if any
+        for i in range(0, len(line_span)):
+            var maybe_newline = Newlines.newline_length(line_span, i)
+            if maybe_newline is not None:
+                var newline_len = maybe_newline.value()
+
+                # grab the line before the newline
+                line_span = line_span.unsafe_subspan(offset=0, length=i)
+
+                # set the pos to after the newline
+                self._pos = start + i + newline_len
+
+                break
+
+        # the byte range might not be valid UTF-8,
+        # so use a lossy converter to get a Mojo String
+        return String(from_utf8_lossy=line_span)

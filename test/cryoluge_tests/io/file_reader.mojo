@@ -3,7 +3,7 @@ from std.io import FileHandle
 from std.tempfile import NamedTemporaryFile
 from std.testing import assert_equal, assert_raises
 
-from cryoluge.io import FileReader
+from cryoluge.io import FileReader, Newlines
 from cryoluge.test import assert_equal_buffers
 
 from cryoluge_testlib import ModuleTests, TestLocation, file_handle
@@ -309,3 +309,163 @@ def test_offset() raises:
         assert_equal(reader.offset(), 2)
 
         # TODO: test more code paths in read_bytes() ?
+
+
+def test_read_line() raises:
+
+    comptime A = 0x41
+    comptime B = 0x42
+    comptime C = 0x43
+    comptime LF = Newlines.LineFeed
+    comptime CR = Newlines.CarriageReturn
+
+    def read_lines(buf: Array[Byte,_], *, buf_size: Int, out lines: List[String]) raises:
+
+        with NamedTemporaryFile(mode="rw") as f:
+            f.write_bytes(buf)
+            _ = f.seek(0)
+            var reader = FileReader(file_handle(f), buf_size=buf_size)
+
+            lines = List[String]()
+            while True:
+                var line = reader.read_line()
+                if line is None:
+                    break
+                lines.append(line.take())
+
+    # empty buffer
+    assert_equal(read_lines([], buf_size=5), [])
+    
+    # no newlines
+    assert_equal(read_lines([A, B, C], buf_size=5), ["ABC"])
+    assert_equal(read_lines([A, B, C, A, B], buf_size=2), ["ABCAB"])
+    assert_equal(read_lines([A, B, C, A, B, C], buf_size=2), ["ABCABC"])
+
+    # only line feeds
+    assert_equal(read_lines([
+        A, B, C, LF
+    ], buf_size=16), [
+        "ABC"
+    ])
+    assert_equal(read_lines([
+        A, B, C, LF,
+        C, B, A
+    ], buf_size=16), [
+        "ABC",
+        "CBA"
+    ])
+    assert_equal(read_lines([
+        LF, LF, LF
+    ], buf_size=16), [
+        "",
+        "",
+        ""
+    ])
+
+    # only carraige returns
+    assert_equal(read_lines([
+        A, B, C, CR
+    ], buf_size=16), [
+        "ABC"
+    ])
+    assert_equal(read_lines([
+        A, B, C, CR,
+        C, B, A
+    ], buf_size=16), [
+        "ABC",
+        "CBA"
+    ])
+    assert_equal(read_lines([
+        CR,
+        CR,
+        CR
+    ], buf_size=16), [
+        "",
+        "",
+        ""
+    ])
+
+    # windows-style newlines
+    assert_equal(read_lines([
+        A, B, C, CR, LF
+    ], buf_size=16), [
+        "ABC"
+    ])
+    assert_equal(read_lines([
+        A, B, C, CR, LF,
+        C, B, A
+    ], buf_size=16), [
+        "ABC",
+        "CBA"
+    ])
+    assert_equal(read_lines([
+        CR, LF,
+        CR, LF,
+        CR, LF
+    ], buf_size=16), [
+        "",
+        "",
+        ""
+    ])
+
+    # why-not-style newlines
+    assert_equal(read_lines([
+        A, B, C, LF, CR
+    ], buf_size=16), [
+        "ABC"
+    ])
+    assert_equal(read_lines([
+        A, B, C, LF, CR,
+        C, B, A
+    ], buf_size=16), [
+        "ABC",
+        "CBA"
+    ])
+    assert_equal(read_lines([
+        LF, CR,
+        LF, CR,
+        LF, CR
+    ], buf_size=16), [
+        "",
+        "",
+        ""
+    ])
+
+    # try different chunk boundaries
+    assert_equal(read_lines([
+        A, B, C, LF,
+        C, B, A, LF
+    ], buf_size=1), [
+        "ABC",
+        "CBA"
+    ])
+    assert_equal(read_lines([
+        A, B, C, LF,
+        C, B, A, LF
+    ], buf_size=2), [
+        "ABC",
+        "CBA"
+    ])
+    assert_equal(read_lines([
+        A, B, C, LF,
+        C, B, A, LF
+    ], buf_size=3), [
+        "ABC",
+        "CBA"
+    ])
+    assert_equal(read_lines([
+        A, B, C, LF,
+        C, B, A, LF
+    ], buf_size=4), [
+        "ABC",
+        "CBA"
+    ])
+
+    # split a newline across a chunk boundary
+    assert_equal(read_lines([
+        A, B, C, CR, LF,
+        C, B, A
+    ], buf_size=4), [
+        "ABC",
+        "CBA"
+    ])

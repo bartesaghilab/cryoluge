@@ -5,14 +5,16 @@ from std.ffi import c_int
 
 from cryoluge.io.buffers import ByteBuffer
 from cryoluge.io.binary_reader import BinaryReader
+from cryoluge.io.text_reader import TextReader, Newlines
 
 
 comptime DEFAULT_BUFFER_SIZE = 16*1024
 
 
 struct FileReader[origin: Origin](
+    Movable,
     BinaryReader,
-    Movable
+    TextReader
 ):
     var _fh: Pointer[FileHandle, Self.origin]
     var _inner: _Inner
@@ -39,10 +41,14 @@ struct FileReader[origin: Origin](
     def seek_by(mut self, offset: Int) raises:
         self._inner.seek_by(self._fh[], offset)
 
+    def read_line(mut self) raises -> Optional[String]:
+        return self._inner.read_line(self._fh[])
+
 
 struct OwnedFileReader(
+    Movable,
     BinaryReader,
-    Movable
+    TextReader
 ):
     var _fh: FileHandle
     var _inner: _Inner
@@ -73,18 +79,20 @@ struct OwnedFileReader(
     def seek_by(mut self, offset: Int) raises:
         self._inner.seek_by(self._fh, offset)
 
+    def read_line(mut self) raises -> Optional[String]:
+        return self._inner.read_line(self._fh)
+
 
 @fieldwise_init
 struct _Inner(Movable):
     var _fd: RawFileDescriptor
     var _buf: ByteBuffer[]
-    var _pos: Int
-    var _limit: Int
-    var _offset: Int
+    var _pos: Int  # read pos, from start of buffer
+    var _limit: Int  # written pos, from start of buffer
+    var _offset: Int  # read pos, from start of file
 
     def __init__(out self, fh: FileHandle, buf_size: Int):
         self._fd = RawFileDescriptor(c_int(fh.handle))
-        # NOTE: _get_raw_fd() is an internal function, and therefore probably unstable?
         self._buf = ByteBuffer(buf_size)
         self._pos = 0
         self._limit = 0
@@ -198,3 +206,72 @@ struct _Inner(Movable):
         _ = fh.seek(offset, SEEK_CUR)
         
         self._offset = new_offset
+
+    def read_line(mut self, fh: FileHandle) raises -> Optional[String]:
+
+        var out = List[Byte]()
+        var last_newline = List[Byte](capacity=2)
+
+        while True:
+
+            # scan whatever's already in the buffer
+            for i in range(self._pos, self._limit):
+                var maybe_newline = Newlines.newline_length(self._buf.span(), i)
+                if maybe_newline is not None:
+                    var newline_len = maybe_newline.value()
+
+                    var b = self._buf[i]
+                    if len(last_newline) == 1:
+                        # try to extend the existing newline
+                        if newline_len == 1 and Newlines.extends_newline(last_newline[0], b):
+                            last_newline.append(b)
+                            self._pos += 1
+                            self._offset += 1
+                        break
+
+                    # grab the bytes before the newline
+                    var size = i - self._pos
+                    out.extend(self._buf.span(start=self._pos, length=size))
+
+                    # update newline accounting
+                    last_newline.append(b)
+                    if newline_len > 1:
+                        last_newline.append(self._buf[i + 1])
+
+                    # advance the pos to after the newline
+                    var advance = size + newline_len
+                    self._pos += advance
+                    self._offset += advance
+
+                    break
+
+            if len(last_newline) > 0:
+                # we found a newline in the buffer and grabbed the whole line
+                if len(last_newline) == 1 and self._pos == self._limit:
+                    # but part of the newline could be in the next file chunk, so loop again
+                    pass
+                else:
+                    # and we read the whole newline, so we're done here
+                    break
+            elif self._limit > self._pos:
+                # no newline found: move the remaining buffer into the output
+                var size = self._limit - self._pos
+                out.extend(self._buf.span(start=self._pos, length=size))
+                self._pos += size
+                self._offset += size
+
+            # need more: read from the fd into the buffer
+            var size_read = self._fd.read_bytes(self._buf.span())
+            self._pos = 0
+            self._limit = size_read
+            if self._limit <= 0:
+
+                # EOF
+                if len(out) > 0 or len(last_newline) > 0:
+                    break
+                else:
+                    return None
+
+        # the bytes might not be valid UTF-8,
+        # so use a lossy converter to get a Mojo String
+        return String(from_utf8_lossy=out)

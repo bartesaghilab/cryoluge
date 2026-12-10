@@ -1,7 +1,7 @@
 
 from std.testing import assert_equal, assert_raises
 
-from cryoluge.io import ByteBuffer, BytesReader
+from cryoluge.io import ByteBuffer, BytesReader, Newlines
 from cryoluge.test import assert_equal_buffers
 
 from cryoluge_testlib import ModuleTests, TestLocation
@@ -249,3 +249,117 @@ def test_offset() raises:
 
     assert_equal(reader.read_scalar[DType.uint8](), 2)
     assert_equal(reader.offset(), 2)
+
+
+def test_read_line() raises:
+
+    comptime A = 0x41
+    comptime B = 0x42
+    comptime C = 0x43
+    comptime LF = Newlines.LineFeed
+    comptime CR = Newlines.CarriageReturn
+
+    def read_lines(buf: Array[Byte,_], out lines: List[String]) raises:
+        var reader = BytesReader(buf)
+        lines = List[String]()
+        while True:
+            var line = reader.read_line()
+            if line is None:
+                break
+            lines.append(line.take())
+    
+    # empty buffer
+    assert_equal(read_lines([]), [])
+    
+    # no newlines
+    assert_equal(read_lines([A, B, C]), ["ABC"])
+
+    # only line feeds
+    assert_equal(read_lines([
+        A, B, C, LF
+    ]), [
+        "ABC"
+    ])
+    assert_equal(read_lines([
+        A, B, C, LF,
+        C, B, A
+    ]), [
+        "ABC",
+        "CBA"
+    ])
+    assert_equal(read_lines([
+        LF, LF, LF
+    ]), [
+        "",
+        "",
+        ""
+    ])
+
+    # only carraige returns
+    assert_equal(read_lines([
+        A, B, C, CR
+    ]), [
+        "ABC"
+    ])
+    assert_equal(read_lines([
+        A, B, C, CR,
+        C, B, A
+    ]), [
+        "ABC",
+        "CBA"
+    ])
+    assert_equal(read_lines([
+        CR,
+        CR,
+        CR
+    ]), [
+        "",
+        "",
+        ""
+    ])
+
+    # windows-style newlines
+    assert_equal(read_lines([
+        A, B, C, CR, LF
+    ]), [
+        "ABC"
+    ])
+    assert_equal(read_lines([
+        A, B, C, CR, LF,
+        C, B, A
+    ]), [
+        "ABC",
+        "CBA"
+    ])
+    assert_equal(read_lines([
+        CR, LF,
+        CR, LF,
+        CR, LF
+    ]), [
+        "",
+        "",
+        ""
+    ])
+
+    # why-not-style newlines
+    assert_equal(read_lines([
+        A, B, C, LF, CR
+    ]), [
+        "ABC"
+    ])
+    assert_equal(read_lines([
+        A, B, C, LF, CR,
+        C, B, A
+    ]), [
+        "ABC",
+        "CBA"
+    ])
+    assert_equal(read_lines([
+        LF, CR,
+        LF, CR,
+        LF, CR
+    ]), [
+        "",
+        "",
+        ""
+    ])
