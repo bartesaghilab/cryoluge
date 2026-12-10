@@ -43,6 +43,8 @@ trait BinaryWriter:
     def write_f64[endian: Endian](mut self, var v: Float64):
         self.write_scalar[DType.float64, endian](v)
 
-    # TODO: string?
+    def write_string(mut self, var v: StringSpan):
+        self.write_bytes(v.as_bytes())
+
     # TODO: boolean?
     # TODO: arrays?
