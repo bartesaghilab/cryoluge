@@ -17,6 +17,11 @@ struct MinMax[dtype: DType](
     def start() -> MinMaxAccumulator[Self.dtype]:
         return MinMaxAccumulator[Self.dtype]()
 
+    def normalize(self, v: Scalar[Self.dtype]) -> Scalar[Self.dtype]
+        where Self.dtype.is_floating_point():
+        
+        return (v - self.min)/(self.max - self.min)
+
 
 struct MinMaxAccumulator[dtype: DType](
     Copyable,
