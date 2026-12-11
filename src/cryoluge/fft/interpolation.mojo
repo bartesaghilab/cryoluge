@@ -2,8 +2,8 @@
 from std.math import floor, ceil, ceildiv
 from std.complex import ComplexScalar, ComplexSIMD
 from std.utils.numerics import inf, nan, isinf, isnan
-from std.os import abort
 
+from cryoluge.lang import abort
 from cryoluge.math import Vec, AlignedBox, OrientedBox, complex, ladder, round
 from cryoluge.math.dimension import unimplemented_dimension
 from cryoluge.image import DimensionalBuffer

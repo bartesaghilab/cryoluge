@@ -1,7 +1,7 @@
 
 from std.math import sin, cos, tan, asin, acos, atan2, pi as pi_std, sqrt, floor, ceil
-from std.os import abort
 
+from cryoluge.lang import abort
 from cryoluge.math import pi, Vec
 
 

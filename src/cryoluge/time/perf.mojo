@@ -1,6 +1,7 @@
 
-from std.os import abort
 from std.time import perf_counter_ns
+
+from cryoluge.lang import abort
 
 
 comptime NS = Int

@@ -1,5 +1,5 @@
 
-from std.os import abort
+from cryoluge.lang import abort
 
 
 struct DictAccessor[

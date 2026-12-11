@@ -1,7 +1,7 @@
 
-from std.os import abort
 from std.math import pi, sqrt
 
+from cryoluge.lang import abort
 from cryoluge.math import Vec, sinc, clamp
 from cryoluge.math.dimension import DimensionalIterator
 from cryoluge.fft import FFTCoords, FFTImage, CoordDomain, expect_domain
