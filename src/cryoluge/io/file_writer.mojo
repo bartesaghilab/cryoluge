@@ -40,6 +40,13 @@ struct OwnedFileWriter(
         self._fh = fh^
         self._inner = _Inner(self._fh, buf_size=buf_size)
 
+    def __deinit__(deinit self):
+
+        # need to explicitly control deinit order:
+        # close the inner before the file handle
+        _ = self._inner
+        _ = self._fh
+
     def write_bytes(mut self, bytes: Span[Byte,_]):
         self._inner.write_bytes(bytes)
 
