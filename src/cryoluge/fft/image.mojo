@@ -73,7 +73,7 @@ struct FFTImage[
         self,
         *,
         mut to: Self,
-        out_of_range: ComplexScalar[Self.dtype] = ComplexScalar[Self.dtype](0, 0)
+        out_of_range: Self.PixelType = Self.PixelType(0, 0)
     ):
         ref dst = to
         ref src = self
@@ -93,7 +93,7 @@ struct FFTImage[
         self,
         *,
         f: Self.Vec[.int],
-        out v: Optional[ComplexScalar[Self.dtype]]
+        out v: Optional[Self.PixelType]
     ):
         var i = self.coords().maybe_f2i(f)
         if i is None:
@@ -103,11 +103,11 @@ struct FFTImage[
             if v is not None and self.coords().needs_conjugation(f=f):
                 v = v.value().conj()
 
-    def get[*, or_else: ComplexScalar[Self.dtype] = ComplexScalar[Self.dtype](0, 0)](
+    def get[*, or_else: Self.PixelType = Self.PixelType(0, 0)](
         self,
         *,
         f: Self.Vec[.int],
-        out v: ComplexScalar[Self.dtype]
+        out v: Self.PixelType
     ):
         # NOTE: manually inlining all the FFTCoords operations here and simplifying
         #       can't seem to beat the compiler's optimizations, so go mojo! =D
@@ -121,13 +121,13 @@ struct FFTImage[
 
     def get[
         *,
-        or_else: ComplexScalar[Self.dtype] = ComplexScalar[Self.dtype](0, 0),
+        or_else: Self.PixelType = Self.PixelType(0, 0),
         dtype_coords: DType = DType.float32
     ](
         self,
         *,
         f_lerp: Vec[Self.dim,dtype_coords],
-        out pixel: ComplexScalar[Self.dtype]
+        out pixel: Self.PixelType
     ):
         # discretize the frequency coordinates, and keep track of distances
         var start = Self.Vec[.int](uninitialized=True)
@@ -137,13 +137,83 @@ struct FFTImage[
             start[d] = Int(floor)
             dists[d] = f_lerp[d] - floor
 
-        pixel = ComplexScalar[Self.dtype](0, 0)
+        pixel = Self.PixelType(0, 0)
 
         comptime for delta in Delta[Self.dim,dtype_coords].build():
             var f_sample = start + materialize[delta.pos]()
             var v = self.get[or_else=or_else](f=f_sample)
             var weight = Scalar[Self.dtype]((dists*materialize[delta.dir]() + materialize[delta.pos_f]()).product())
             pixel = pixel + v*weight
+
+
+struct FFTImageReal[
+    dim: Int,
+    dtype: DType
+](Copyable, Movable)
+    where dim > 0:
+    """
+    A thin wrapper around Image that behaves just like FFTImage,
+    but with only scalar storage at each pixel, instead of complex.
+    """
+
+    var sizes_real: Vec[Self.dim,.int]
+    var real: Image[Self.dim, Self.dtype]
+
+    comptime Vec = Image[Self.dim, Self.dtype].Vec
+    comptime PixelType = Image[Self.dim, Self.dtype].PixelType
+    comptime PixelVec = Image[Self.dim, Self.dtype].PixelVec
+
+    def __init__(
+        out self,
+        *,
+        sizes_real: Self.Vec[.int],
+        uninitialized: Bool,
+        alignment: Optional[Int] = None
+    ):
+        self.sizes_real = sizes_real.copy()
+        var fft_coords = FFTCoords(sizes_real)
+        self.real = Image[Self.dim,Self.dtype](
+            fft_coords.sizes_fourier(),
+            uninitialized=True,
+            alignment=alignment
+        )
+
+    def __init__(
+        out self,
+        *,
+        sizes_real: Self.Vec[.int],
+        fill: Self.PixelType,
+        alignment: Optional[Int] = None
+    ):
+        self = Self(sizes_real=sizes_real, uninitialized=True, alignment=alignment)
+        self.real.fill(fill)
+
+    def coords(self) -> FFTCoords[Self.dim]:
+        return FFTCoords(self.sizes_real)
+
+    def find(
+        self,
+        *,
+        f: Self.Vec[.int],
+        out v: Optional[Self.PixelType]
+    ):
+        var i = self.coords().maybe_f2i(f)
+        if i is None:
+            v = None
+        else:
+            v = self.real.get(i.value())
+
+    def get[*, or_else: Self.PixelType = Self.PixelType(0)](
+        self,
+        *,
+        f: Self.Vec[.int],
+        out v: Self.PixelType
+    ):
+        var i = self.coords().maybe_f2i(f)
+        if i is None:
+            v = materialize[or_else]()
+        else:
+            v = self.real.get[or_else=or_else](i.value())
 
 
 @fieldwise_init

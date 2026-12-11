@@ -95,6 +95,10 @@ struct Image[
     def get(self, i: Self.Vec[.int]) -> Optional[Self.PixelType]:
         return self._buf.get(i)
 
+    @inline(.always)
+    def get[*, or_else: Self.PixelType](self, i: Self.Vec[.int], out v: Self.PixelType):
+        v = self._buf.get[or_else=or_else](i)
+
     def pixels(self) -> ImageIteration[Self.dim, Self.dtype]:
         return ImageIteration[Self.dim,Self.dtype](self._buf, self.num_pixels())
 
