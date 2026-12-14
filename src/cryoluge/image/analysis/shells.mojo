@@ -1,5 +1,5 @@
 
-from std.math import sqrt
+from std.math import sqrt, floor
 
 from cryoluge.math import Vec
 from cryoluge.fft import FFTCoords
@@ -42,6 +42,9 @@ struct FourierShells[dim: Int, dtype: DType](
         self.count = count
         self.count_at_unity = 2*(count - 1)
 
+    def as_dim[new_dim: Int](self) -> FourierShells[new_dim,Self.dtype]:
+        return FourierShells[new_dim](count=self.count)
+
     def shelli(
         self,
         *,
@@ -59,6 +62,47 @@ struct FourierShells[dim: Int, dtype: DType](
     ):
         """Returns the index of the Fourier shell at the given squared normalized frequency."""
         shelli = self.shelli(freq_norm=sqrt(freq_norm2))
+
+    def shelli(
+        self,
+        *,
+        freq_norm_lerp: Scalar[Self.dtype],
+        out result: ShelliLerp[Self.dtype]
+    ):
+        """
+        Returns the two shell indices, with linearly interpolated weights,
+        corresponding to the given normalized frequency.
+        """
+        var num_shells = freq_norm_lerp*self.count_at_unity
+        var shelli_lo = Int(floor(num_shells))
+
+        debug_assert(
+            shelli_lo >= 0 and shelli_lo <= self.shelli_max(),
+            t"normalized frequency {freq_norm_lerp} out of range: [0, {self.shelli_max()}]"
+        )
+
+        if shelli_lo == self.shelli_max():
+            # last shell: nothing to interpolate
+            result = ShelliLerp[Self.dtype](
+                shelli=[shelli_lo, shelli_lo],
+                weight=[1.0, 0.0]
+            )
+        else:
+            # between two shells: do the interpolation
+            var shelli_hi = shelli_lo + 1
+            var weight_hi = num_shells - Scalar[Self.dtype](shelli_lo)
+            var weight_lo = 1.0 - weight_hi
+            result = ShelliLerp(
+                shelli=[shelli_lo, shelli_hi],
+                weight=[weight_lo, weight_hi]
+            )
+
+    def shell_width(
+        self,
+        out shell_width: Scalar[Self.dtype]
+    ):
+        """Returns the width of a Fourier shell in normalized frequency coordinates."""
+        shell_width = 1.0/self.count_at_unity
 
     def freq_norm_lo(
         self,
@@ -94,3 +138,12 @@ struct FourierShells[dim: Int, dtype: DType](
         ie, includes shells reaching into the corners of the space.
         """
         return self.shelli_max() + 1
+
+
+@fieldwise_init
+struct ShelliLerp[dtype: DType](
+    Copyable,
+    Movable
+):
+    var shelli: Array[Int,2]
+    var weight: Array[Scalar[Self.dtype],2]

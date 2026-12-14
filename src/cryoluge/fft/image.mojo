@@ -3,6 +3,7 @@ from std.math import pi, cos, sin, floor
 
 from cryoluge.math import Vec, ComplexScalar, Matrix
 from cryoluge.image import Image, ComplexImage
+from cryoluge.image.analysis import FourierShells
 from cryoluge.fft.coords import FFTCoords
 
 
@@ -214,6 +215,47 @@ struct FFTImageReal[
             v = materialize[or_else]()
         else:
             v = self.real.get[or_else=or_else](i.value())
+
+    def radial_mean(self) -> RadialMean[Self.dtype]
+        where self.dtype.is_floating_point():
+
+        var shells = FourierShells[Self.dim,Self.dtype](size_real=self.sizes_real[0])
+
+        # allocate temp storage in 64-bit, for accumulating sums
+        var sum = Image(sizes=Vec[1](x=shells.shelli_max() + 1), fill=0.0)
+        var weight_sum = Image(sizes=Vec[1](x=shells.shelli_max() + 1), fill=0.0)
+
+        var coords = self.coords()
+        for i in self.real.pixels().iterate():
+            var f = coords.i2f(i)
+
+            if coords.is_redundant(f=f):
+                continue
+
+            # linearly interpolate the normalized frequency distance from the center
+            var freq_norm = coords.f_norm[Self.dtype](f=f).len()
+            var lerp = shells.shelli(freq_norm_lerp=freq_norm)
+
+            # accumulate the image pixel fractions, and the weights too
+            var v = self.real[i=i]
+            comptime for i in range(0, 1):
+                sum[i=lerp.shelli[i]] += Float64(v*lerp.weight[i])
+                weight_sum[i=lerp.shelli[i]] += Float64(lerp.weight[i])
+
+        # compute the mean
+        var mean = Image(sizes=Vec[1](x=shells.shelli_max() + 1), fill=Scalar[Self.dtype](0.0))
+        for shelli in range(0, shells.shelli_max() + 1):
+            mean[i=shelli] = Scalar[Self.dtype]( sum[i=shelli]/weight_sum[i=shelli] )
+        
+        return RadialMean(shells.as_dim[1](), mean^)
+
+
+@fieldwise_init
+struct RadialMean[dtype: DType](Copyable, Movable)
+    where dtype.is_floating_point():
+    
+    var shells: FourierShells[1,Self.dtype]
+    var mean: Image[1,Self.dtype]
 
 
 @fieldwise_init

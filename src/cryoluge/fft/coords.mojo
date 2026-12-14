@@ -246,6 +246,26 @@ struct FFTCoords[dim: Int](
         """
         freq = Scalar[dtype](0.5)
 
+    def is_redundant(
+        self,
+        *,
+        f: Self.Vec[.int],
+        out is_redundant: Bool
+    ):
+        """
+        Returns if the coodinates are in the "negative" part of the space,
+        and therefore redundant to the "positive" part of the space,
+        according to the Hermitian symmetry.
+        NOTE: Fourier images computed by FFTW have some redundant pixels.
+        """
+        comptime if self.dim == 0:
+            return f[0] < 0
+        else:
+            var any_high_is_neg = False
+            comptime for d in range(1, self.dim):
+                any_high_is_neg |= f[d] < 0
+            is_redundant = f[0] <= 0 and any_high_is_neg
+
 
 struct FFTCoordsFull[dim: Int](
     Copyable,
