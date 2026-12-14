@@ -120,15 +120,15 @@ struct CistemReader[
         #       need some kind of window function on the BytesReader
         self._next_line += 1
    
-    def get_parameter[
+    def find_parameter[
         param: Parameter,
         dtype: DType=param.type.dtype.value()
-    ](self, out v: Scalar[dtype]) raises:
+    ](self) raises -> Optional[Scalar[dtype]]:
 
         # lookup the parameter offset, if any
         var offset = self._col_offsets.get(param.id)
         if offset is None:
-            raise Error(String("No line offset for parameter: ", param))
+            return None
 
         var reader = BytesReader(self._line_buf.span(), pos=offset.value())
         # TODO: any way to store the reader in the struct?
@@ -144,7 +144,48 @@ struct CistemReader[
                 "Expected parameter type with dtype=", dtype,
                 ", but ", param.type.name, " has dtype=", param.type.dtype.value()
             )
-        v = reader.read_scalar[dtype, endian]()
+        return reader.read_scalar[dtype, endian]()
+
+    def _find_parameter[
+        param: Parameter,
+        type: ParameterType,
+        dtype: DType
+    ](self, out v: Optional[Scalar[dtype]]) raises:
+        comptime assert param.type == type,
+            String("Expected parameter with ", type.name, " type, but ", param.name, " has ", param.type.name, " type")
+        v = self.find_parameter[param, dtype]()
+
+    def find_parameter_bool[param: Parameter](self, out v: Optional[Bool]) raises:
+        v = self._find_parameter[param, ParameterType.bool, DType.bool]()
+            .map(lambda (b: Scalar[.bool]) -> Bool: Bool(b))
+            # Optional[Scalar[.bool]] won't implicitly cast to Optional[Bool] for some reason
+
+    def find_parameter_byte[param: Parameter](self, out v: Optional[Byte]) raises:
+        v = self._find_parameter[param, ParameterType.byte, DType.uint8]()
+
+    def find_parameter_int[param: Parameter](self, out v: Optional[Int32]) raises:
+        v = self._find_parameter[param, ParameterType.int, DType.int32]()
+
+    def find_parameter_uint[param: Parameter](self, out v: Optional[UInt32]) raises:
+        v = self._find_parameter[param, ParameterType.uint, DType.uint32]()
+
+    def find_parameter_long[param: Parameter](self, out v: Optional[Int64]) raises:
+        v = self._find_parameter[param, ParameterType.long, DType.int64]()
+
+    def find_parameter_float[param: Parameter](self, out v: Optional[Float32]) raises:
+        v = self._find_parameter[param, ParameterType.float, DType.float32]()
+
+    def find_parameter_double[param: Parameter](self, out v: Optional[Float64]) raises:
+        v = self._find_parameter[param, ParameterType.double, DType.float64]()
+
+    def get_parameter[
+        param: Parameter,
+        dtype: DType=param.type.dtype.value()
+    ](self, out v: Scalar[dtype]) raises:
+        var _v = self.find_parameter[param,dtype]()
+        if _v is None:
+            raise Error(t"Parameter not present: {param}")
+        v = _v.take()
 
     def _get_parameter[
         param: Parameter,
