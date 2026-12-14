@@ -4,6 +4,7 @@ from std.ffi import OwnedDLHandle, _DLCallable
 from std.complex import ComplexScalar
 from std.memory import ArcPointer
 
+from cryoluge.lang import debug_assert
 from cryoluge.math import Vec
 from cryoluge.math.dimension import unimplemented_dimension
 from cryoluge.image import Image

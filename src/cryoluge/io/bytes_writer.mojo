@@ -1,6 +1,7 @@
 
 from std.sys import size_of
 
+from cryoluge.lang import debug_assert
 from cryoluge.io import as_byte_span
 from cryoluge.io.buffers import ByteBuffer
 from cryoluge.io.binary_writer import BinaryWriter

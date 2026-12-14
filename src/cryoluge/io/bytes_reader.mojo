@@ -1,4 +1,5 @@
 
+from cryoluge.lang import debug_assert
 from cryoluge.io.binary_reader import BinaryReader
 from cryoluge.io.text_reader import TextReader, Newlines
 

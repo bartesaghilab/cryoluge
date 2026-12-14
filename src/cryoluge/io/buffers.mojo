@@ -1,4 +1,5 @@
 
+from cryoluge.lang import debug_assert
 from std.memory.alloc import unsafe_alloc
 
 

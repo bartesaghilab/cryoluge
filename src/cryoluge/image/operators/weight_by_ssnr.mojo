@@ -2,6 +2,7 @@
 from std.math import sqrt
 from std.complex import ComplexScalar
 
+from cryoluge.lang import debug_assert
 from cryoluge.math import Vec
 from cryoluge.math.units import pi, Ang, KDa
 from cryoluge.ctf import CTF

@@ -2,6 +2,7 @@
 from std.sys import size_of, Endian
 from std.bit import byte_swap
 
+from cryoluge.lang import debug_assert
 from cryoluge.io import as_byte_span
 
 

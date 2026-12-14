@@ -3,6 +3,7 @@ from std.io import RawFileDescriptor
 from std.os import SEEK_CUR, SEEK_SET
 from std.ffi import c_int
 
+from cryoluge.lang import debug_assert
 from cryoluge.io.buffers import ByteBuffer
 from cryoluge.io.binary_reader import BinaryReader
 from cryoluge.io.text_reader import TextReader, Newlines

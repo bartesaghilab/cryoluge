@@ -1,6 +1,8 @@
 
 from std.complex import ComplexSIMD, ComplexScalar
 
+from cryoluge.lang import debug_assert
+
 
 @inline(.always)
 def zero[dtype: DType, slen: SIMDLength = 1](out zero: ComplexSIMD[dtype,slen]):

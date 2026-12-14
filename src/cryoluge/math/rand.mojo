@@ -3,6 +3,7 @@ from std.random import Random
 from std.sys import size_of
 from std.utils.numerics import FPUtils, isfinite
 
+from cryoluge.lang import debug_assert
 from cryoluge.lang import abort
 from cryoluge.math import Vec
 

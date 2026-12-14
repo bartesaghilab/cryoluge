@@ -2,6 +2,7 @@
 from std.sys.info import size_of
 from std.memory import bitcast, Alignment
 
+from cryoluge.lang import debug_assert
 from cryoluge.math import Vec
 from cryoluge.math.dimension import unimplemented_dimension, expect_at_least_dim, DimensionalIterator
 from cryoluge.io import ByteBuffer, unsafe_span_bitcast

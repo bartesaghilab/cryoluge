@@ -2,6 +2,7 @@
 from std.sys import Endian
 from std.testing import assert_equal, assert_raises
 
+from cryoluge.lang import debug_assert
 from cryoluge.io import ByteBuffer, BytesReader, Endian
 from cryoluge.test import assert_equal_buffers
 
