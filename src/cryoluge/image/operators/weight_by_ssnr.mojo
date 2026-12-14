@@ -16,7 +16,7 @@ struct WeightBySSNROperator[
     shells_origin: Origin[mut=False]
 ] where dtype.is_floating_point():
 
-    var shells: Pointer[FourierShells[2],Self.shells_origin]
+    var shells: Pointer[FourierShells[2,Self.dtype],Self.shells_origin]
     var _factors: List[Scalar[Self.dtype]]
 
     def __init__(
@@ -25,7 +25,7 @@ struct WeightBySSNROperator[
         mass_kda: KDa[Scalar[Self.dtype]],
         pixel_size: Ang[Scalar[Self.dtype]],
         sizes_real: Vec[2,.int],
-        ref [Self.shells_origin] shells: FourierShells[2],
+        ref [Self.shells_origin] shells: FourierShells[2,Self.dtype],
         ssnr: SSNR[Self.dtype]
     ):
         self.shells = Pointer(to=shells)

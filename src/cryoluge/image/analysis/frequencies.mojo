@@ -11,7 +11,8 @@ from cryoluge.image.analysis.shells import FourierShells
 struct FrequencyLimits[dtype: DType](
     Copyable,
     Movable
-):
+) where dtype.is_floating_point():
+
     var freq_norm2_lo: Scalar[Self.dtype]
     var freq_norm2_hi: Scalar[Self.dtype]
 
@@ -89,7 +90,7 @@ struct FrequencyLimits[dtype: DType](
         else:
             contains = contains & freq_norm2.lt(freq_norm2_hi)
 
-    def shell_indices[dim: Int](self, shells: FourierShells[dim]) -> Tuple[Int,Int]:
+    def shell_indices[dim: Int](self, shells: FourierShells[dim,Self.dtype]) -> Tuple[Int,Int]:
         """Returns shell index lower,upper(exclusive)."""
         var shelli_min = shells.shelli(freq_norm2=self.freq_norm2_lo)
         var shelli_max = shells.shelli(freq_norm2=self.freq_norm2_hi)
@@ -116,7 +117,8 @@ struct FrequencyLimits[dtype: DType](
 struct FrequencyLimitsChecker[dim: Int, dtype: DType](
     Copyable,
     Movable
-):
+) where dtype.is_floating_point():
+
     var _limits: FrequencyLimits[Self.dtype]
     var _sizes_norm2: Vec[Self.dim,Self.dtype]
 

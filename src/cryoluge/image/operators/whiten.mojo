@@ -9,20 +9,20 @@ from cryoluge.image.analysis import FourierShells
 
 
 struct WhitenOperator[
-    dtype: DType,
     dim: Int,
+    dtype: DType,
     sum_dtype: DType,
     origin_shells: Origin[mut=False]
 ](
     Movable
-) where dim > 0:
+) where dim > 0 and dtype.is_floating_point():
 
-    var stats: WhitenStats[Self.sum_dtype,Self.dim,Self.origin_shells]
+    var stats: WhitenStats[Self.dim,Self.dtype,Self.sum_dtype,Self.origin_shells]
     var _factor: List[Scalar[Self.dtype]]
 
     def __init__(
         out self,
-        var stats: WhitenStats[Self.sum_dtype,Self.dim,Self.origin_shells]
+        var stats: WhitenStats[Self.dim,Self.dtype,Self.sum_dtype,Self.origin_shells]
     ):
         self.stats = stats^
 
@@ -62,30 +62,31 @@ struct WhitenOperator[
 
 
 struct WhitenStats[
-    sum_dtype: DType,
     dim: Int,
+    dtype: DType,
+    sum_dtype: DType,
     origin_shells: Origin[mut=False]
 ](
     Movable
-) where dim > 0:
+) where dim > 0 and dtype.is_floating_point():
 
-    var shells: Pointer[FourierShells[Self.dim],Self.origin_shells]
+    var shells: Pointer[FourierShells[Self.dim,Self.dtype],Self.origin_shells]
     var res_limit: Int
     var _sum: List[Scalar[Self.sum_dtype]]
     var _count: List[Int]
 
     def __init__(
         out self,
-        ref [Self.origin_shells] shells: FourierShells[Self.dim],
+        ref [Self.origin_shells] shells: FourierShells[Self.dim,Self.dtype],
         *,
         res_limit: Optional[Int] = None
     ):
         self.shells = Pointer(to=shells)
-        self.res_limit = res_limit.or_else(self.shells[].count_at_unity)
+        self.res_limit = res_limit.or_else(Int(self.shells[].count_at_unity))
         self._sum = List[Scalar[Self.sum_dtype]](length=len(shells), fill=0)
         self._count = List[Int](length=len(shells), fill=0)
 
-    def eval[dtype: DType](mut self, *, freq_norm2: Scalar[dtype], v: ComplexScalar[dtype]):
+    def eval(mut self, *, freq_norm2: Scalar[Self.dtype], v: ComplexScalar[Self.dtype]):
         var dist2 = v.squared_norm()
         if dist2 > 0:
             var shelli = self.shells[].shelli(freq_norm2=freq_norm2)
@@ -93,12 +94,12 @@ struct WhitenStats[
                 self._sum[shelli] += Scalar[Self.sum_dtype](dist2)
                 self._count[shelli] += 1
 
-    def apply[dtype: DType](mut self, mut image: FFTImage[Self.dim,dtype]):
+    def apply(mut self, mut image: FFTImage[Self.dim,Self.dtype]):
 
         var coords = image.coords()
         
         for i in image.complex.pixels().iterate():
             var v = image.complex[i=i]
             var f = coords.i2f(i)
-            var freq_norm2 = coords.f_norm[dtype](f=f).len2()
+            var freq_norm2 = coords.f_norm[Self.dtype](f=f).len2()
             self.eval(freq_norm2=freq_norm2, v=v)

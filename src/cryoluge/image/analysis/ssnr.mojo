@@ -11,7 +11,8 @@ struct SSNR[dtype: DType](
     Copyable,
     Movable,
     Sized
-):
+)
+    where dtype.is_floating_point():
     """
     Spectral Signal-to-Noise Ratio
     https://en.wikipedia.org/wiki/Spectral_signal-to-noise_ratio
@@ -21,9 +22,9 @@ struct SSNR[dtype: DType](
     var _values: List[Scalar[Self.dtype]]
     var _res_factor: Ang[Scalar[Self.dtype]]
 
-    def __init__[dim: Int](
+    def __init__(
         out self,
-        shells: FourierShells[dim],
+        shells: FourierShells[_,Self.dtype],
         pixel_size: Ang[Scalar[Self.dtype]]
     ):
         self._values = List[Scalar[Self.dtype]](length=len(shells), fill=Scalar[Self.dtype](0))

@@ -5,11 +5,11 @@ from cryoluge.math import Vec
 from cryoluge.fft import FFTCoords
 
 
-struct FourierShells[dim: Int](
+struct FourierShells[dim: Int, dtype: DType](
     Copyable,
     Movable,
     Sized
-):
+) where dtype.is_floating_point():
     """
     Calculates Fourier shell indices based on frequency coordinates.
 
@@ -24,10 +24,10 @@ struct FourierShells[dim: Int](
     of shells at unity, ie, when the frequency dist is 1.
     """
 
-    var count: Int
+    var count: Scalar[Self.dtype]
     """The number of shells to completely fit in the Fourier area or volume."""
 
-    var count_at_unity: Int
+    var count_at_unity: Scalar[Self.dtype]
     """The number of shells in the frequency range [0,1]."""
 
     def __init__(out self, *, size_real: Int):
@@ -35,58 +35,58 @@ struct FourierShells[dim: Int](
         var sizes = Vec[1](x=size_real)
         var coords = FFTCoords(sizes)
         self = Self(
-            count = coords.sizes_fourier().x()
+            count = Scalar[Self.dtype](coords.sizes_fourier().x())
         )
 
-    def __init__(out self, *, count: Int):
+    def __init__(out self, *, count: Scalar[Self.dtype]):
         self.count = count
         self.count_at_unity = 2*(count - 1)
 
-    def shelli[dtype: DType](
+    def shelli(
         self,
         *,
-        freq_norm: Scalar[dtype],
+        freq_norm: Scalar[Self.dtype],
         out shelli: Int
     ):
         """Returns the index of the Fourier shell at the given normalized frequency."""
-        shelli = Int(freq_norm*Scalar[dtype](self.count_at_unity))
+        shelli = Int(freq_norm*self.count_at_unity)
     
-    def shelli[dtype: DType](
+    def shelli(
         self,
         *,
-        freq_norm2: Scalar[dtype],
+        freq_norm2: Scalar[Self.dtype],
         out shelli: Int
     ):
         """Returns the index of the Fourier shell at the given squared normalized frequency."""
         shelli = self.shelli(freq_norm=sqrt(freq_norm2))
 
-    def freq_norm_lo[dtype: DType](
+    def freq_norm_lo(
         self,
         shelli: Int,
-        out freq: Scalar[dtype]
+        out freq: Scalar[Self.dtype]
     ):
         """Returns the low normalized frequency boundary of the given shell."""
-        freq = Scalar[dtype](shelli)/Scalar[dtype](self.count_at_unity)
+        freq = Scalar[Self.dtype](shelli)/self.count_at_unity
 
-    def freq_norm_hi[dtype: DType](
+    def freq_norm_hi(
         self,
         shelli: Int,
-        out freq: Scalar[dtype]
+        out freq: Scalar[Self.dtype]
     ):
         """Returns the high normalized frequency boundary of the given shell."""
-        freq = self.freq_norm_lo[dtype](shelli + 1)
+        freq = self.freq_norm_lo(shelli + 1)
 
-    def freq_norm_max[dtype: DType](self, out freq_norm_max: Scalar[dtype]):
+    def freq_norm_max(self, out freq_norm_max: Scalar[Self.dtype]):
         """Returns the normalized frequency at the corner of Fourier space farthest from the center."""
-        freq_norm_max = sqrt(Scalar[dtype](Self.dim))/2
+        freq_norm_max = sqrt(Scalar[Self.dtype](Self.dim))/2
     
     def shelli_max(self, out shelli_max: Int):
         """Returns the index of the Fourier shell at the corner of Fourier space farthest from the center."""
-        shelli_max = self.shelli(freq_norm=self.freq_norm_max[DType.float32]())
+        shelli_max = self.shelli(freq_norm=self.freq_norm_max())
 
     def shelli_last(self, out shelli_last: Int):
         """Returns the index of the last Fourier shell that completely fits within the Fourier area or volume."""
-        shelli_last = self.count - 1
+        shelli_last = Int(round(self.count)) - 1
 
     def __len__(self) -> Int:
         """
