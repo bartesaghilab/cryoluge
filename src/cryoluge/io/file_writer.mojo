@@ -50,6 +50,10 @@ struct OwnedFileWriter(
     var _fh: FileHandle
     var _inner: _Inner
 
+    @staticmethod
+    def open(path: String, mode: String) raises -> Self:
+        return Self(open(path, mode))
+
     def __init__(out self, var fh: FileHandle, *, buf_size: Int = DEFAULT_BUF_SIZE):
         self._fh = fh^
         self._inner = _Inner(self._fh, buf_size=buf_size)
@@ -60,6 +64,10 @@ struct OwnedFileWriter(
         # close the inner before the file handle
         _ = self._inner
         _ = self._fh
+
+    def close(var self):
+        # nothing else needed here: just deinit self
+        pass
 
     def write_bytes(mut self, bytes: Span[Byte,_]) raises:
         self._inner.write_bytes(bytes)

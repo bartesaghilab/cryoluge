@@ -8,7 +8,7 @@ from cryoluge.mrc.machine_stamp import MachineStamp
 from cryoluge.mrc.header import MrcHeader, _endian
 
 
-struct Reader[
+struct MrcReader[
     R: BinaryReader,
     origin: Origin[mut=True]
 ](Movable):
@@ -41,7 +41,7 @@ struct Reader[
         return self._inner.read(self._reader[], img, z)
 
 
-struct OwnedReader[
+struct OwnedMrcReader[
     R: BinaryReader & Movable & Deinitable
 ](Movable):
     var _reader: Self.R
@@ -55,8 +55,8 @@ struct OwnedReader[
         self._inner = _Inner(self._reader)
 
     @staticmethod
-    def open(path: String, out reader: OwnedReader[OwnedFileReader]) raises:
-        reader = OwnedReader(OwnedFileReader(path))
+    def open(path: String, out reader: OwnedMrcReader[OwnedFileReader]) raises:
+        reader = OwnedMrcReader(OwnedFileReader(path))
 
     def mode(self) raises -> Mode:
         return self._inner.mode()

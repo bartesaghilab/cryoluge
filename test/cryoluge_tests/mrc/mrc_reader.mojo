@@ -4,7 +4,7 @@ from std.testing import assert_equal
 from cryoluge.math import Vec
 from cryoluge.io import FileReader
 from cryoluge.image import Image
-from cryoluge.mrc import Reader, Mode
+from cryoluge.mrc import MrcReader, Mode
 
 from cryoluge_testlib import ModuleTests, TestLocation
 comptime tests = ModuleTests(__functions_in_module(), lambda () -> TestLocation: TestLocation())
@@ -16,7 +16,7 @@ comptime TEST_FILE = "test/cryoluge_tests/mrc/test.mrc"
 def test_dimensions() raises:
     with open(TEST_FILE, "r") as f:
         var file_reader = FileReader(f)
-        var mrc_reader = Reader(file_reader)
+        var mrc_reader = MrcReader(file_reader)
 
         assert_equal(mrc_reader.size(), [16, 16, 16])
 
@@ -24,7 +24,7 @@ def test_dimensions() raises:
 def test_read_3d_real_int8() raises:
     with open(TEST_FILE, "r") as f:
         var file_reader = FileReader(f)
-        var mrc_reader = Reader(file_reader)
+        var mrc_reader = MrcReader(file_reader)
 
         var img = Image[3,.int8](mrc_reader.size(), fill=0)
         mrc_reader.read(img)
@@ -47,7 +47,7 @@ def test_read_3d_real_int8() raises:
 def test_read_2d_real_int8() raises:
     with open(TEST_FILE, "r") as f:
         var file_reader = FileReader(f)
-        var mrc_reader = Reader(file_reader)
+        var mrc_reader = MrcReader(file_reader)
 
         var img = Image[2,.int8](mrc_reader.size().project[2](), fill=0)
         mrc_reader.read(img)

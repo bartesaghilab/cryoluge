@@ -4,7 +4,7 @@ from std.testing import assert_equal
 from cryoluge.math import Vec
 from cryoluge.io import ByteBuffer, DynamicByteBuffer, BytesWriter, DynamicBufferWriter, BytesReader
 from cryoluge.image import Image
-from cryoluge.mrc import Reader, Mode, Writer, mrc_size
+from cryoluge.mrc import MrcReader, Mode, MrcWriter, mrc_size
 
 from cryoluge_testlib import ModuleTests, TestLocation
 comptime tests = ModuleTests(__functions_in_module(), lambda () -> TestLocation: TestLocation())
@@ -21,7 +21,7 @@ def test_write_3d_real_int8() raises:
     # write it to an MRC file
     var buf = ByteBuffer(mrc_size(Mode.Int8, img.sizes()))
     var bytes_writer = BytesWriter(buf.span())
-    var mrc_writer = Writer(bytes_writer)
+    var mrc_writer = MrcWriter(bytes_writer)
     mrc_writer.set_mode(Mode.Int8)
     mrc_writer.set_size(img.sizes())
     mrc_writer.write_header()
@@ -31,7 +31,7 @@ def test_write_3d_real_int8() raises:
 
     # read it back
     var bytes_reader = BytesReader(buf.span())
-    var mrc_reader = Reader(bytes_reader)
+    var mrc_reader = MrcReader(bytes_reader)
     assert_equal(mrc_reader.mode(), Mode.Int8)
     assert_equal(mrc_reader.size(), img.sizes())
     mrc_reader.read(img)
@@ -50,7 +50,7 @@ def test_write_2d_real_float32() raises:
     # write it to an MRC file
     var buf = ByteBuffer(mrc_size(Mode.Float32, img.sizes().lift(z=3)))
     var bytes_writer = BytesWriter(buf.span())
-    var mrc_writer = Writer(bytes_writer)
+    var mrc_writer = MrcWriter(bytes_writer)
     mrc_writer.set_mode(Mode.Float32)
     mrc_writer.set_size(img.sizes().lift(z=3))
     mrc_writer.write_header()
@@ -71,7 +71,7 @@ def test_write_2d_real_float32() raises:
 
     # read the slices back
     var bytes_reader = BytesReader(buf.span())
-    var mrc_reader = Reader(bytes_reader)
+    var mrc_reader = MrcReader(bytes_reader)
     assert_equal(mrc_reader.mode(), Mode.Float32)
     assert_equal(mrc_reader.size(), img.sizes().lift(z=3))
 
@@ -97,7 +97,7 @@ def test_append_2d_real_float32() raises:
     # append it to an MRC file
     var buf = DynamicByteBuffer()
     var bytes_writer = DynamicBufferWriter(buf)
-    var mrc_writer = Writer(bytes_writer)
+    var mrc_writer = MrcWriter(bytes_writer)
     mrc_writer.append(img)
 
     # modify the image a bit and write some more slices
@@ -116,7 +116,7 @@ def test_append_2d_real_float32() raises:
 
     # read the slices back
     var bytes_reader = BytesReader(buf.span())
-    var mrc_reader = Reader(bytes_reader)
+    var mrc_reader = MrcReader(bytes_reader)
     assert_equal(mrc_reader.mode(), Mode.Float32)
     assert_equal(mrc_reader.size(), img.sizes().lift(z=3))
 

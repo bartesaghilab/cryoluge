@@ -20,7 +20,7 @@ def mrc_size(
         + mode.slice_size(size.x(), size.y())*Int(size.z())
 
 
-struct Writer[
+struct MrcWriter[
     W: BinaryWriter,
     origin: Origin[mut=True]
 ](Movable):
@@ -69,8 +69,9 @@ struct Writer[
         self._inner.append(self._writer[], img)
 
 
-struct OwnedWriter[
-    W: BinaryWriter & Movable & Deinitable
+struct OwnedMrcWriter[
+    W: BinaryWriter & Movable & Deinitable = OwnedFileWriter
+    # NOTE: need default values for all parameters here, so `open` is ergonomic
 ](Movable):
     var _writer: Self.W
     var _inner: _Inner
@@ -81,6 +82,14 @@ struct OwnedWriter[
     ) raises:
         self._writer = writer^
         self._inner = _Inner()
+
+    @staticmethod
+    def open(path: String, mode: String) raises -> OwnedMrcWriter[OwnedFileWriter]:
+        return OwnedMrcWriter(OwnedFileWriter.open(path, mode))
+
+    def close(var self):
+        # nothing else needed here: just deinit self
+        pass
     
     def set_mode(mut self, v: Mode):
         self._inner._header.set_mode(v)
