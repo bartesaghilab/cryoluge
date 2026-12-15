@@ -8,8 +8,14 @@ struct ByteBuffer(Movable, Copyable):
     var _size: Int
     var _alignment: Optional[Int]
 
-    def __init__(out self, size: Int, *, alignment: Optional[Int] = None):
+    def __init__(
+        out self,
+        size: Int,
+        *,
+        alignment: Optional[Int] = None
+    ):
         debug_assert(size >= 0, "Size can't be negative: ", size)
+
         # NOTE: the new Layout system removed support for runtime alignments =(
         #       so go back to unsafe_alloc() for now
         self._size = size
@@ -77,3 +83,6 @@ struct ByteBuffer(Movable, Copyable):
                 offset=start,
                 length=span_len
             )
+
+    def fill(mut self, v: Byte):
+        self.span().fill(v)

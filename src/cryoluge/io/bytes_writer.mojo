@@ -34,11 +34,23 @@ struct BytesWriter[
     def reset(mut self):
         self._inner.reset()
 
-    def write_bytes(mut self, bytes: Span[Byte,_]):
+    def write_bytes(mut self, bytes: Span[Byte,_]) raises:
         self._inner.write_bytes(self.buf, bytes)
 
     def write_from_reader(mut self, mut src: BytesReader, length: Int) raises:
         self._inner.write_from_reader(self.buf, src, length)
+
+    def skip_bytes(mut self, size: Int) raises:
+        self._inner.skip_bytes(self.buf, size)
+
+    def offset(self) -> Int:
+        return self._inner.offset()
+
+    def seek_to(mut self, offset: Int) raises:
+        self._inner.seek_to(self.buf, offset)
+
+    def seek_by(mut self, offset: Int) raises:
+        self._inner.seek_by(self.buf, offset)
 
 
 struct OwnedBytesWriter(BinaryWriter, Movable):
@@ -65,11 +77,23 @@ struct OwnedBytesWriter(BinaryWriter, Movable):
     def reset(mut self):
         self._inner.reset()
 
-    def write_bytes(mut self, bytes: Span[Byte,_]):
+    def write_bytes(mut self, bytes: Span[Byte,_]) raises:
         self._inner.write_bytes(self._buf.span(), bytes)
 
     def write_from_reader(mut self, mut src: BytesReader, length: Int) raises:
         self._inner.write_from_reader(self._buf.span(), src, length)
+
+    def skip_bytes(mut self, size: Int) raises:
+        self._inner.skip_bytes(self._buf.span(), size)
+
+    def offset(self) -> Int:
+        return self._inner.offset()
+
+    def seek_to(mut self, offset: Int) raises:
+        self._inner.seek_to(self._buf.span(), offset)
+
+    def seek_by(mut self, offset: Int) raises:
+        self._inner.seek_by(self._buf.span(), offset)
 
 
 struct _Inner(Movable):
@@ -110,7 +134,7 @@ struct _Inner(Movable):
     def reset(mut self):
         self._pos = 0
 
-    def write_bytes[origin: MutOrigin](mut self, buf: Span[Byte,origin], bytes: Span[Byte,_]):
+    def write_bytes[origin: MutOrigin](mut self, buf: Span[Byte,origin], bytes: Span[Byte,_]) raises:
         var size = len(bytes)
         var bytes_remaining = self.bytes_remaining(buf)
         debug_assert(
@@ -124,3 +148,26 @@ struct _Inner(Movable):
     def write_from_reader[origin: MutOrigin](mut self, buf: Span[Byte,origin], mut src: BytesReader, length: Int) raises:
         self.write_bytes(buf, src.span_remaining(length=length))
         src.skip_bytes(length)
+
+    @inline(.always)
+    def skip_bytes[origin: MutOrigin](mut self, buf: Span[Byte,origin], size: Int) raises:
+        if size > self.bytes_remaining(buf):
+            raise Error(String("Buffer underflow: skip=", size, ", remaining=", self.bytes_remaining(buf)))
+        self._pos += size
+
+    @inline(.always)
+    def offset(self) -> Int:
+        return self._pos
+
+    @inline(.always)
+    def seek_to(mut self, buf: Span[Byte,_], offset: Int) raises:
+        if offset > self.capacity(buf):
+            raise Error(String("Seek overflow: seek=", offset, ", capacity=", self.capacity(buf)))
+        self._pos = offset
+
+    @inline(.always)
+    def seek_by(mut self, buf: Span[Byte,_], offset: Int) raises:
+        var pos = self._pos + offset
+        if pos < 0 or pos > self.capacity(buf):
+            raise Error(String("Seek overflow: offset_before=", self._pos, ", seek=", offset, ", offset_after=", pos))
+        self._pos = pos

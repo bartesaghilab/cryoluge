@@ -1,23 +1,11 @@
 
 from std.sys import size_of, Endian
 
-from cryoluge.io import BinaryReader, ByteBuffer, BytesReader, Endian, require_endian, OwnedFileReader
+from cryoluge.io import BinaryReader, require_endian, OwnedFileReader
 from cryoluge.image import Image, Vec
 from cryoluge.mrc.mode import Mode
 from cryoluge.mrc.machine_stamp import MachineStamp
-
-
-# MRC file (from the Medical Research Council, in the UK)
-# https://en.wikipedia.org/wiki/MRC_(file_format)
-
-# format specification:
-# https://www.ccpem.ac.uk/mrc_format/mrc2014.php
-
-
-comptime _header_size = 1024
-
-# only support little endian MRC files, for now
-comptime _endian = Endian.little
+from cryoluge.mrc.header import MrcHeader, _endian
 
 
 struct Reader[
@@ -37,40 +25,20 @@ struct Reader[
     def mode(self) raises -> Mode:
         return self._inner.mode()
 
-    def size(self) raises -> Tuple[UInt32, UInt32, UInt32]:
+    def size(self) raises -> Vec[3,.int]:
         return self._inner.size()
 
-    def size_3(self) raises -> Vec[3, .int]:
-        return self._inner.size_3()
+    def read_3d_real[dtype: DType](self, mut img: Image[3,dtype]) raises:
+        return self._inner.read_3d_real(self._reader[], img)
 
-    def size_2(self) raises -> Vec[2, .int]:
-        return self._inner.size_2()
-
-    def read_3d[dtype: DType](self, mut img: Image[3,dtype]) raises:
-        return self._inner.read_3d(self._reader[], img)
-
-    def read_3d_int8(self, mut img: Image[3,DType.int8]) raises:
-        self.read_3d[DType.int8](img)
-
-    def read_3d_float32(self, mut img: Image[3,DType.float32]) raises:
-        self.read_3d[DType.float32](img)
-
-    # TODO: other supported dtypes
-
-    def read_2d[dtype: DType](self, mut img: Image[2,dtype], *, z: UInt32) raises:
-        return self._inner.read_2d(self._reader[], img, z=z)
-
-    def read_2d_int8(self, mut img: Image[2,DType.int8], *, z: UInt32=0) raises:
-        self.read_2d[DType.int8](img, z=z)
-
-    def read_2d_float32(self, mut img: Image[2,DType.float32], *, z: UInt32=0) raises:
-        self.read_2d[DType.float32](img, z=z)
+    def read_2d_real[dtype: DType](self, mut img: Image[2,dtype], *, z: UInt32=0) raises:
+        return self._inner.read_2d_real(self._reader[], img, z=z)
 
     # TODO: other supported dtypes
 
 
 struct OwnedReader[
-    R: BinaryReader & Movable & Deinitable = OwnedFileReader
+    R: BinaryReader & Movable & Deinitable
 ](Movable):
     var _reader: Self.R
     var _inner: _Inner
@@ -89,43 +57,21 @@ struct OwnedReader[
     def mode(self) raises -> Mode:
         return self._inner.mode()
 
-    def size(self) raises -> Tuple[UInt32, UInt32, UInt32]:
+    def size(self) raises -> Vec[3,.int]:
         return self._inner.size()
 
-    def size_3(self) raises -> Vec[3, .int]:
-        return self._inner.size_3()
+    def read_3d_real[dtype: DType](mut self, mut img: Image[3,dtype]) raises:
+        return self._inner.read_3d_real(self._reader, img)
 
-    def size_2(self) raises -> Vec[2, .int]:
-        return self._inner.size_2()
-
-    def read_3d[dtype: DType](mut self, mut img: Image[3,dtype]) raises:
-        return self._inner.read_3d(self._reader, img)
-
-    def read_3d_int8(mut self, mut img: Image[3,DType.int8]) raises:
-        self.read_3d[DType.int8](img)
-
-    def read_3d_float32(mut self, mut img: Image[3,DType.float32]) raises:
-        self.read_3d[DType.float32](img)
-
-    # TODO: other supported dtypes
-
-    def read_2d[dtype: DType](mut self, mut img: Image[2,dtype], *, z: UInt32) raises:
-        return self._inner.read_2d(self._reader, img, z=z)
-
-    def read_2d_int8(mut self, mut img: Image[2,DType.int8], *, z: UInt32=0) raises:
-        self.read_2d[DType.int8](img, z=z)
-
-    def read_2d_float32(mut self, mut img: Image[2,DType.float32], *, z: UInt32=0) raises:
-        self.read_2d[DType.float32](img, z=z)
-
-    # TODO: other supported dtypes
+    def read_2d_real[dtype: DType](mut self, mut img: Image[2,dtype], *, z: UInt32=0) raises:
+        return self._inner.read_2d_real(self._reader, img, z=z)
 
 
 struct _Inner(Movable):
 
-    var _header: ByteBuffer
+    var _header: MrcHeader
 
-    def __init__[R: BinaryReader](out self, mut reader: R) raises:
+    def __init__(out self, mut reader: Some[BinaryReader]) raises:
 
         # the pixel read functions currently assume the native byte order matches the file byte order,
         # and we're only supporting little endian (for now),
@@ -133,81 +79,41 @@ struct _Inner(Movable):
         require_endian[_endian]()
 
         # read the MRC header into a buffer
-        self._header = ByteBuffer(_header_size)
+        self._header = MrcHeader()
         reader.read_bytes_exact(self._header.span())
 
-        # read the machine stamp (at word 54)
-        var r = BytesReader(self._header.span(), pos=_word_offset(54))
-        var endian = MachineStamp(r.read_u8(), r.read_u8()).endian()
+        # make sure the file endianess matches the machine endianess
+        var endian = self._header.get_machine_stamp().endian()
         if endian != _endian:
             raise Error("Reader supports only endian ", _endian, ", but file has endian ", endian)
 
     def mode(self) raises -> Mode:
+        return self._header.get_mode()
 
-        # read the mode (at word 4)
-        var r = BytesReader(self._header.span(), pos=_word_offset(4))
-        var mode_value = r.read_u32[_endian]()
-        return Mode.find(mode_value)
+    def size(self) raises -> Vec[3,.int]:
+        return self._header.get_size().map_dtype[.int]()
 
-    def size(self) raises -> Tuple[UInt32, UInt32, UInt32]:
-        var r = BytesReader(self._header.span(), pos=_word_offset(1))
-        var nx = r.read_u32[_endian]()
-        var ny = r.read_u32[_endian]()
-        var nz = r.read_u32[_endian]()
-        return (nx, ny, nz)
+    def read_3d_real[dtype: DType](self, mut reader: Some[BinaryReader], mut img: Image[3,dtype]) raises:
 
-    def size_3(self) raises -> Vec[3, .int]:
-        var (sx, sy, sz) = self.size()
-        return Vec[3](x=Int(sx), y=Int(sy), z=Int(sz))
+        # run checks before reading
+        self._header.check_sizes(img.sizes())
+        self._header.check_real_dtype[dtype]()
 
-    def size_2(self) raises -> Vec[2, .int]:
-        var (sx, sy, _) = self.size()
-        return Vec[2](x=Int(sx), y=Int(sy))
-
-    def _check_dtype[dtype: DType](self) raises:
-        var mode = self.mode()
-        if mode.dtype is None:
-            raise Error(String("MRC file has mode ", mode, ", which is not supported by this function"))
-        if mode.dtype.value() != dtype:
-            raise Error(String("MRC file has mode ", mode, ", which expects DType ", mode.dtype.value(), ", but ", dtype, " was given instead"))
-
-    def _seek_pixels[R: BinaryReader](self, mut reader: R) raises:
-
-        # read the extended header size (at word 24)
-        var r = BytesReader(self._header.span(), pos=_word_offset(24))
-        var extended_header_size = r.read_u32[_endian]()
-
-        # seek to after the header and the extended header to get to the pixels
-        reader.seek_to(_header_size + Int(extended_header_size))
-
-    def read_3d[dtype: DType, R: BinaryReader](self, mut reader: R, mut img: Image[3,dtype]) raises:
-        self._check_dtype[dtype]()
-        var size = self.size_3()
-        if img.sizes() != size:
-            raise Error("Image should have size ", size, ", but instead it has size ", img.sizes())
-        self._seek_pixels(reader)
+        # read the image
+        reader.seek_to(self._header.pixels_offset())
         reader.read_bytes_exact(img.span_bytes())
 
-    def read_2d[dtype: DType, R: BinaryReader](self, mut reader: R, mut img: Image[2,dtype], *, z: UInt32) raises:
-        self._check_dtype[dtype]()
-        var (_, _, sz) = self.size()
-        var size = self.size_2()
-        if img.sizes() != size:
-            raise Error("Image should have size ", size, ", but instead it has size ", img.sizes())
+    # TODO: read_3d_complex
 
-        # check z
-        if z >= sz:
-            raise Error("z=", z, " is out of range [0,", sz, ")")
+    def read_2d_real[dtype: DType](self, mut reader: Some[BinaryReader], mut img: Image[2,dtype], *, z: UInt32) raises:
 
-        self._seek_pixels(reader)
-        reader.seek_by(size.x()*size.y()*Int(z)*size_of[dtype]())
+        # run checks before reading
+        self._header.check_sizes(img.sizes())
+        self._header.check_real_dtype[dtype]()
+        self._header.check_z(z)
+
+        # read the image
+        reader.seek_to(self._header.slice_offset(z))
         reader.read_bytes_exact(img.span_bytes())
 
-
-def _word_offset(word_number: Int) -> Int:
-    # words are numbered starting at 1 (sigh) and have 4 bytes each
-    return (word_number - 1)*4
-
-
-def _unsupported_mode[mode: Mode]() -> Never:
-    comptime assert False, String("Mode not supported: ", mode)
+    # TODO: read_2d_complex

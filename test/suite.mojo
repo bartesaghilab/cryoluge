@@ -50,6 +50,7 @@ def main() raises:
     suite.add_module[cryoluge_tests.sync.affinity.tests]()
 
     suite.add_module[cryoluge_tests.mrc.mrc_reader.tests]()
+    suite.add_module[cryoluge_tests.mrc.mrc_writer.tests]()
 
     suite.add_module[cryoluge_tests.optimization.golden_section.tests]()
     suite.add_module[cryoluge_tests.optimization.brent.tests]()
