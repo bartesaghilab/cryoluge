@@ -216,10 +216,8 @@ struct FFTImageReal[
         else:
             v = self.real.get[or_else=or_else](i.value())
 
-    def radial_mean(self) -> RadialMean[Self.dtype]
+    def radial_mean(self, shells: FourierShells[Self.dim,Self.dtype]) -> Image[1,Self.dtype]
         where self.dtype.is_floating_point():
-
-        var shells = FourierShells[Self.dim,Self.dtype](size_real=self.sizes_real[0])
 
         # allocate temp storage in 64-bit, for accumulating sums
         var sum = Image(sizes=Vec[1](x=shells.shelli_max() + 1), fill=0.0)
@@ -247,15 +245,7 @@ struct FFTImageReal[
         for shelli in range(0, shells.shelli_max() + 1):
             mean[i=shelli] = Scalar[Self.dtype]( sum[i=shelli]/weight_sum[i=shelli] )
         
-        return RadialMean(shells.as_dim[1](), mean^)
-
-
-@fieldwise_init
-struct RadialMean[dtype: DType](Copyable, Movable)
-    where dtype.is_floating_point():
-    
-    var shells: FourierShells[1,Self.dtype]
-    var mean: Image[1,Self.dtype]
+        return mean^
 
 
 @fieldwise_init

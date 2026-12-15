@@ -28,7 +28,7 @@ struct SSNR[dtype: DType](
         pixel_size: Ang[Scalar[Self.dtype]]
     ):
         self._values = List[Scalar[Self.dtype]](length=len(shells), fill=Scalar[Self.dtype](0))
-        self._res_factor = pixel_size*Scalar[Self.dtype](shells.count_at_unity)
+        self._res_factor = pixel_size*Scalar[Self.dtype](shells.count_at_unity())
     
     def resolution(self, shelli: Int) -> Ang[Scalar[Self.dtype]]:
         return self._res_factor/Scalar[Self.dtype](shelli)

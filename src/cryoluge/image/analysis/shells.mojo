@@ -24,26 +24,47 @@ struct FourierShells[dim: Int, dtype: DType](
     of shells at unity, ie, when the frequency dist is 1.
     """
 
-    var count: Scalar[Self.dtype]
+    var count_at_edge: Scalar[Self.dtype]
     """The number of shells to completely fit in the Fourier area or volume."""
 
-    var count_at_unity: Scalar[Self.dtype]
-    """The number of shells in the frequency range [0,1]."""
+    var _edge_offset: Scalar[Self.dtype]
+
+    comptime _dim_factor = sqrt(Scalar[Self.dtype](Self.dim))
+
+    def __init__(out self, *, count_at_edge: Scalar[Self.dtype]):
+        self.count_at_edge = count_at_edge
+        self._edge_offset = 0
 
     def __init__(out self, *, size_real: Int):
         """Creates a number of Fourier shells equal to the Fourier half-width in pixels, including the center."""
-        var sizes = Vec[1](x=size_real)
-        var coords = FFTCoords(sizes)
+
+        var coords = FFTCoords[1]([size_real])
+        self = Self(count_at_edge = Scalar[Self.dtype](coords.sizes_fourier().x()))
+
+        # offset the center shell
+        self._edge_offset = -1
+
+    def __init__(out self, *, count_at_edge: Int):
+        self = Self(count_at_edge=Scalar[Self.dtype](count_at_edge))
+
+    def __init__(out self, *, count_at_corner: Scalar[Self.dtype]):
         self = Self(
-            count = Scalar[Self.dtype](coords.sizes_fourier().x())
+            # convert the corner count to an edge count
+            count_at_edge=count_at_corner/Self._dim_factor
         )
 
-    def __init__(out self, *, count: Scalar[Self.dtype]):
-        self.count = count
-        self.count_at_unity = 2*(count - 1)
+    def __init__(out self, *, count_at_corner: Int):
+        self = Self(count_at_corner=Scalar[Self.dtype](count_at_corner))
+
+    def count_at_unity(self) -> Scalar[Self.dtype]:
+        """The number of shells in the normalized frequency range [0,1]."""
+        return 2*(self.count_at_edge + self._edge_offset)
+
+    def count_at_corner(self) -> Scalar[Self.dtype]:
+        return self.count_at_edge*Self._dim_factor
 
     def as_dim[new_dim: Int](self) -> FourierShells[new_dim,Self.dtype]:
-        return FourierShells[new_dim](count=self.count)
+        return FourierShells[new_dim](count_at_edge=self.count_at_edge)
 
     def shelli(
         self,
@@ -52,7 +73,7 @@ struct FourierShells[dim: Int, dtype: DType](
         out shelli: Int
     ):
         """Returns the index of the Fourier shell at the given normalized frequency."""
-        shelli = Int(freq_norm*self.count_at_unity)
+        shelli = Int(freq_norm*self.count_at_unity())
     
     def shelli(
         self,
@@ -73,7 +94,7 @@ struct FourierShells[dim: Int, dtype: DType](
         Returns the two shell indices, with linearly interpolated weights,
         corresponding to the given normalized frequency.
         """
-        var num_shells = freq_norm_lerp*self.count_at_unity
+        var num_shells = freq_norm_lerp*self.count_at_unity()
         var shelli_lo = Int(floor(num_shells))
 
         debug_assert(
@@ -102,7 +123,7 @@ struct FourierShells[dim: Int, dtype: DType](
         out shell_width: Scalar[Self.dtype]
     ):
         """Returns the width of a Fourier shell in normalized frequency coordinates."""
-        shell_width = 1.0/self.count_at_unity
+        shell_width = 1.0/self.count_at_unity()
 
     def freq_norm_lo(
         self,
@@ -110,7 +131,7 @@ struct FourierShells[dim: Int, dtype: DType](
         out freq: Scalar[Self.dtype]
     ):
         """Returns the low normalized frequency boundary of the given shell."""
-        freq = Scalar[Self.dtype](shelli)/self.count_at_unity
+        freq = Scalar[Self.dtype](shelli)/self.count_at_unity()
 
     def freq_norm_hi(
         self,
@@ -122,7 +143,7 @@ struct FourierShells[dim: Int, dtype: DType](
 
     def freq_norm_max(self, out freq_norm_max: Scalar[Self.dtype]):
         """Returns the normalized frequency at the corner of Fourier space farthest from the center."""
-        freq_norm_max = sqrt(Scalar[Self.dtype](Self.dim))/2
+        freq_norm_max = Self._dim_factor/2
     
     def shelli_max(self, out shelli_max: Int):
         """Returns the index of the Fourier shell at the corner of Fourier space farthest from the center."""
@@ -130,7 +151,7 @@ struct FourierShells[dim: Int, dtype: DType](
 
     def shelli_last(self, out shelli_last: Int):
         """Returns the index of the last Fourier shell that completely fits within the Fourier area or volume."""
-        shelli_last = Int(round(self.count)) - 1
+        shelli_last = Int(round(self.count_at_edge)) - 1
 
     def __len__(self) -> Int:
         """
