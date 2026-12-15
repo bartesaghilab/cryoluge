@@ -2,7 +2,8 @@
 from std.sys import size_of, Endian
 
 from cryoluge.io import BinaryWriter, require_endian, OwnedFileWriter
-from cryoluge.image import Image, Vec
+from cryoluge.math import Vec
+from cryoluge.image import Image, ComplexImage
 from cryoluge.mrc.mode import Mode
 from cryoluge.mrc.machine_stamp import MachineStamp
 from cryoluge.mrc.header import MrcHeader, _endian
@@ -43,11 +44,29 @@ struct Writer[
     def write_header(self) raises:
         self._inner.write_header(self._writer[])
 
-    def write_3d_real[dtype: DType](self, mut img: Image[3,dtype]) raises:
-        self._inner.write_3d_real(self._writer[], img)
+    def write[dtype: DType](self, img: Image[3,dtype], *, z: Int=0) raises:
+        self._inner.write(self._writer[], img, z)
 
-    def write_2d_real[dtype: DType](self, mut img: Image[2,dtype], *, z: UInt32=0) raises:
-        self._inner.write_2d_real(self._writer[], img, z)
+    def write[dtype: DType](self, img: ComplexImage[3,dtype], *, z: Int=0) raises:
+        self._inner.write(self._writer[], img, z)
+
+    def write[dtype: DType](self, img: Image[2,dtype], *, z: Int=0) raises:
+        self._inner.write(self._writer[], img, z)
+
+    def write[dtype: DType](self, img: ComplexImage[2,dtype], *, z: Int=0) raises:
+        self._inner.write(self._writer[], img, z)
+
+    def append[dtype: DType](mut self, img: Image[3,dtype]) raises:
+        self._inner.append(self._writer[], img)
+
+    def append[dtype: DType](mut self, img: ComplexImage[3,dtype]) raises:
+        self._inner.append(self._writer[], img)
+
+    def append[dtype: DType](mut self, img: Image[2,dtype]) raises:
+        self._inner.append(self._writer[], img)
+
+    def append[dtype: DType](mut self, img: ComplexImage[2,dtype]) raises:
+        self._inner.append(self._writer[], img)
 
 
 struct OwnedWriter[
@@ -73,11 +92,29 @@ struct OwnedWriter[
     def write_header(mut self) raises:
         self._inner.write_header(self._writer)
 
-    def write_3d_real[dtype: DType](mut self, mut img: Image[3,dtype]) raises:
-        self._inner.write_3d_real(self._writer, img)
+    def write[dtype: DType](mut self, img: Image[3,dtype], *, z: Int=0) raises:
+        self._inner.write(self._writer, img, z)
 
-    def write_2d_real[dtype: DType](mut self, mut img: Image[2,dtype], *, z: UInt32=0) raises:
-        self._inner.write_2d_real(self._writer, img, z)
+    def write[dtype: DType](mut self, img: ComplexImage[3,dtype], *, z: Int=0) raises:
+        self._inner.write(self._writer, img, z)
+
+    def write[dtype: DType](mut self, img: Image[2,dtype], *, z: Int=0) raises:
+        self._inner.write(self._writer, img, z)
+
+    def write[dtype: DType](mut self, img: ComplexImage[2,dtype], *, z: Int=0) raises:
+        self._inner.write(self._writer, img, z)
+
+    def append[dtype: DType](mut self, img: Image[3,dtype]) raises:
+        self._inner.append(self._writer, img)
+
+    def append[dtype: DType](mut self, img: ComplexImage[3,dtype]) raises:
+        self._inner.append(self._writer, img)
+
+    def append[dtype: DType](mut self, img: Image[2,dtype]) raises:
+        self._inner.append(self._writer, img)
+
+    def append[dtype: DType](mut self, img: ComplexImage[2,dtype]) raises:
+        self._inner.append(self._writer, img)
 
 
 struct _Inner(Movable):
@@ -101,23 +138,62 @@ struct _Inner(Movable):
         writer.seek_to(0)
         writer.write_bytes(self._header.span())
 
-    def write_3d_real[dtype: DType](self, mut writer: Some[BinaryWriter], mut img: Image[3,dtype]) raises:
+    def write[dtype: DType](self, mut writer: Some[BinaryWriter], img: Image[3,dtype], z: Int) raises:
 
         # run checks before write
-        self._header.check_sizes(img.sizes())
         self._header.check_real_dtype[dtype]()
+        self._header.check_sizes_2d(img.sizes().project[2]())
+        var z_u32 = self._header.check_z(z, img.sizes().z())
 
         # write the image
-        writer.seek_to(self._header.pixels_offset())
+        writer.seek_to(self._header.slice_offset(z_u32))
         writer.write_bytes(img.span_bytes())
 
-    def write_2d_real[dtype: DType](self, mut writer: Some[BinaryWriter], mut img: Image[2,dtype], z: UInt32) raises:
+    def write[dtype: DType](self, mut writer: Some[BinaryWriter], img: ComplexImage[3,dtype], z: Int) raises:
 
         # run checks before write
-        self._header.check_sizes(img.sizes())
-        self._header.check_real_dtype[dtype]()
-        self._header.check_z(z)
+        self._header.check_complex_dtype[dtype]()
+        self._header.check_sizes_2d(img.sizes().project[2]())
+        var z_u32 = self._header.check_z(z, img.sizes().z())
 
         # write the image
-        writer.seek_to(self._header.slice_offset(z))
+        writer.seek_to(self._header.slice_offset(z_u32))
         writer.write_bytes(img.span_bytes())
+
+    def write[dtype: DType](self, mut writer: Some[BinaryWriter], img: Image[2,dtype], z: Int) raises:
+
+        # run checks before write
+        self._header.check_real_dtype[dtype]()
+        self._header.check_sizes_2d(img.sizes())
+        var z_u32 = self._header.check_z(z, 1)
+
+        # write the image
+        writer.seek_to(self._header.slice_offset(z_u32))
+        writer.write_bytes(img.span_bytes())
+
+    def write[dtype: DType](self, mut writer: Some[BinaryWriter], img: ComplexImage[2,dtype], z: Int) raises:
+
+        # run checks before write
+        self._header.check_complex_dtype[dtype]()
+        self._header.check_sizes_2d(img.sizes())
+        var z_u32 = self._header.check_z(z, 1)
+
+        # write the image
+        writer.seek_to(self._header.slice_offset(z_u32))
+        writer.write_bytes(img.span_bytes())
+
+    def append[dtype: DType](mut self, mut writer: Some[BinaryWriter], img: Image[3,dtype]) raises:
+        var z = self._header.append_mode_size(img)
+        self.write(writer, img, z)
+
+    def append[dtype: DType](mut self, mut writer: Some[BinaryWriter], img: ComplexImage[3,dtype]) raises:
+        var z = self._header.append_mode_size(img)
+        self.write(writer, img, z)
+
+    def append[dtype: DType](mut self, mut writer: Some[BinaryWriter], img: Image[2,dtype]) raises:
+        var z = self._header.append_mode_size(img)
+        self.write(writer, img, z)
+
+    def append[dtype: DType](mut self, mut writer: Some[BinaryWriter], img: ComplexImage[2,dtype]) raises:
+        var z = self._header.append_mode_size(img)
+        self.write(writer, img, z)

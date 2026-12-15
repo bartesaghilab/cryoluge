@@ -2,7 +2,7 @@
 from std.sys import size_of, Endian
 
 from cryoluge.io import BinaryReader, require_endian, OwnedFileReader
-from cryoluge.image import Image, Vec
+from cryoluge.image import Image, ComplexImage, Vec
 from cryoluge.mrc.mode import Mode
 from cryoluge.mrc.machine_stamp import MachineStamp
 from cryoluge.mrc.header import MrcHeader, _endian
@@ -28,13 +28,17 @@ struct Reader[
     def size(self) raises -> Vec[3,.int]:
         return self._inner.size()
 
-    def read_3d_real[dtype: DType](self, mut img: Image[3,dtype]) raises:
-        return self._inner.read_3d_real(self._reader[], img)
+    def read[dtype: DType](self, mut img: Image[3,dtype], *, z: Int=0) raises:
+        return self._inner.read(self._reader[], img, z)
 
-    def read_2d_real[dtype: DType](self, mut img: Image[2,dtype], *, z: UInt32=0) raises:
-        return self._inner.read_2d_real(self._reader[], img, z=z)
+    def read[dtype: DType](self, mut img: ComplexImage[3,dtype], *, z: Int=0) raises:
+        return self._inner.read(self._reader[], img, z)
 
-    # TODO: other supported dtypes
+    def read[dtype: DType](self, mut img: Image[2,dtype], *, z: Int=0) raises:
+        return self._inner.read(self._reader[], img, z)
+
+    def read[dtype: DType](self, mut img: ComplexImage[2,dtype], *, z: Int=0) raises:
+        return self._inner.read(self._reader[], img, z)
 
 
 struct OwnedReader[
@@ -60,11 +64,17 @@ struct OwnedReader[
     def size(self) raises -> Vec[3,.int]:
         return self._inner.size()
 
-    def read_3d_real[dtype: DType](mut self, mut img: Image[3,dtype]) raises:
-        return self._inner.read_3d_real(self._reader, img)
+    def read[dtype: DType](mut self, mut img: Image[3,dtype], *, z: Int=0) raises:
+        return self._inner.read(self._reader, img, z)
 
-    def read_2d_real[dtype: DType](mut self, mut img: Image[2,dtype], *, z: UInt32=0) raises:
-        return self._inner.read_2d_real(self._reader, img, z=z)
+    def read[dtype: DType](mut self, mut img: ComplexImage[3,dtype], *, z: Int=0) raises:
+        return self._inner.read(self._reader, img, z)
+
+    def read[dtype: DType](mut self, mut img: Image[2,dtype], *, z: Int=0) raises:
+        return self._inner.read(self._reader, img, z)
+
+    def read[dtype: DType](mut self, mut img: ComplexImage[2,dtype], *, z: Int=0) raises:
+        return self._inner.read(self._reader, img, z)
 
 
 struct _Inner(Movable):
@@ -93,27 +103,46 @@ struct _Inner(Movable):
     def size(self) raises -> Vec[3,.int]:
         return self._header.get_size().map_dtype[.int]()
 
-    def read_3d_real[dtype: DType](self, mut reader: Some[BinaryReader], mut img: Image[3,dtype]) raises:
+    def read[dtype: DType](self, mut reader: Some[BinaryReader], mut img: Image[3,dtype], z: Int) raises:
 
         # run checks before reading
-        self._header.check_sizes(img.sizes())
         self._header.check_real_dtype[dtype]()
+        self._header.check_sizes_2d(img.sizes().project[2]())
+        var z_u32 = self._header.check_z(z, img.sizes().z())
 
         # read the image
-        reader.seek_to(self._header.pixels_offset())
+        reader.seek_to(self._header.slice_offset(z_u32))
         reader.read_bytes_exact(img.span_bytes())
 
-    # TODO: read_3d_complex
-
-    def read_2d_real[dtype: DType](self, mut reader: Some[BinaryReader], mut img: Image[2,dtype], *, z: UInt32) raises:
+    def read[dtype: DType](self, mut reader: Some[BinaryReader], mut img: ComplexImage[3,dtype], z: Int) raises:
 
         # run checks before reading
-        self._header.check_sizes(img.sizes())
-        self._header.check_real_dtype[dtype]()
-        self._header.check_z(z)
+        self._header.check_complex_dtype[dtype]()
+        self._header.check_sizes_2d(img.sizes().project[2]())
+        var z_u32 = self._header.check_z(z, img.sizes().z())
 
         # read the image
-        reader.seek_to(self._header.slice_offset(z))
+        reader.seek_to(self._header.slice_offset(z_u32))
         reader.read_bytes_exact(img.span_bytes())
 
-    # TODO: read_2d_complex
+    def read[dtype: DType](self, mut reader: Some[BinaryReader], mut img: Image[2,dtype], z: Int) raises:
+
+        # run checks before reading
+        self._header.check_real_dtype[dtype]()
+        self._header.check_sizes_2d(img.sizes())
+        var z_u32 = self._header.check_z(z, 1)
+
+        # read the image
+        reader.seek_to(self._header.slice_offset(z_u32))
+        reader.read_bytes_exact(img.span_bytes())
+
+    def read[dtype: DType](self, mut reader: Some[BinaryReader], mut img: ComplexImage[2,dtype], z: Int) raises:
+
+        # run checks before reading
+        self._header.check_complex_dtype[dtype]()
+        self._header.check_sizes_2d(img.sizes())
+        var z_u32 = self._header.check_z(z, 1)
+
+        # read the image
+        reader.seek_to(self._header.slice_offset(z_u32))
+        reader.read_bytes_exact(img.span_bytes())

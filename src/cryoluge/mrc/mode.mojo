@@ -46,6 +46,45 @@ struct Mode(
         else:
             return Self.unknown(value)
 
+    @staticmethod
+    def find_real[dtype: DType]() -> Optional[Self]:
+        comptime if dtype == .int8:
+            return Self.Int8
+        elif dtype == .int16:
+            return Self.Int16
+        elif dtype == .float32:
+            return Self.Float32
+        elif dtype == .uint16:
+            return Self.UInt16
+        elif dtype == .float16:
+            return Self.Float16
+        # TODO: how to handle int4 ?
+        else:
+            return None
+    
+    @staticmethod
+    def get_real[dtype: DType]() raises -> Self:
+        var mode = Self.find_real[dtype]()
+        if mode is None:
+            raise Error("No real mode for dtype={dtype}")
+        return mode.take()
+
+    @staticmethod
+    def find_complex[dtype: DType]() -> Optional[Self]:
+        comptime if dtype == .int16:
+            return Self.ComplexInt16
+        elif dtype == .float32:
+            return Self.ComplexFloat32
+        else:
+            return None
+    
+    @staticmethod
+    def get_complex[dtype: DType]() raises -> Self:
+        var mode = Self.find_complex[dtype]()
+        if mode is None:
+            raise Error("No complex mode for dtype={dtype}")
+        return mode.take()
+
     def slice_size(self, x: Int, y: Int) -> Int:
         if self == Self.Int8:
             return x*y*size_of[DType.int8]()
@@ -88,6 +127,7 @@ struct Mode(
             self._expect_dtype[.float16,dtype]()
         elif self == Self.Int4:
             raise self.error_unsupported()
+            # TODO: how to handle int4 ?
 
     def __eq__(self, rhs: Self) -> Bool:
         return self.value == rhs.value

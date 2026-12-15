@@ -9,6 +9,7 @@ from .bytes_writer import *
 from .bytes_reader import *
 from .file_writer import *
 from .file_reader import *
+from .dynamic_buffer_writer import *
 
 
 def as_byte_span[

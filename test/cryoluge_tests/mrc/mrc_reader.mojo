@@ -27,7 +27,7 @@ def test_read_3d_real_int8() raises:
         var mrc_reader = Reader(file_reader)
 
         var img = Image[3,.int8](mrc_reader.size(), fill=0)
-        mrc_reader.read_3d_real(img)
+        mrc_reader.read(img)
 
         assert_equal(img.sizes(), [16, 16, 16])
 
@@ -50,7 +50,7 @@ def test_read_2d_real_int8() raises:
         var mrc_reader = Reader(file_reader)
 
         var img = Image[2,.int8](mrc_reader.size().project[2](), fill=0)
-        mrc_reader.read_2d_real(img)
+        mrc_reader.read(img)
         
         assert_equal(img.sizes(), [16, 16])
 
@@ -59,10 +59,10 @@ def test_read_2d_real_int8() raises:
         assert_equal(img[[1, 0]], 100)
 
         # try another slice
-        mrc_reader.read_2d_real(img, z=1)
+        mrc_reader.read(img, z=1)
         assert_equal(img[[0, 0]], 105)
         assert_equal(img[[1, 0]], 103)
 
         # try the last slice
-        mrc_reader.read_2d_real(img, z=15)
+        mrc_reader.read(img, z=15)
         assert_equal(img[[15, 15]], 31)
