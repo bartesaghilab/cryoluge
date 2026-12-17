@@ -216,12 +216,15 @@ struct FFTImageReal[
         else:
             v = self.real.get[or_else=or_else](i.value())
 
-    def radial_mean(self, shells: FourierShells[Self.dim,Self.dtype]) -> Image[1,Self.dtype]
+    def radial_mean(
+        self,
+        shells: FourierShells[Self.dim,Self.dtype]
+    ) -> Image[1,Self.dtype]
         where self.dtype.is_floating_point():
 
         # allocate temp storage in 64-bit, for accumulating sums
-        var sum = Image(sizes=Vec[1](x=shells.shelli_max() + 1), fill=0.0)
-        var weight_sum = Image(sizes=Vec[1](x=shells.shelli_max() + 1), fill=0.0)
+        var sum = Image(sizes=Vec[1](x=len(shells)), fill=0.0)
+        var weight_sum = Image(sizes=Vec[1](x=len(shells)), fill=0.0)
 
         var coords = self.coords()
         for i in self.real.pixels().iterate():
@@ -236,14 +239,16 @@ struct FFTImageReal[
 
             # accumulate the image pixel fractions, and the weights too
             var v = self.real[i=i]
-            comptime for i in range(0, 1):
+            comptime for i in [0, 1]:
                 sum[i=lerp.shelli[i]] += Float64(v*lerp.weight[i])
                 weight_sum[i=lerp.shelli[i]] += Float64(lerp.weight[i])
 
         # compute the mean
-        var mean = Image(sizes=Vec[1](x=shells.shelli_max() + 1), fill=Scalar[Self.dtype](0.0))
-        for shelli in range(0, shells.shelli_max() + 1):
-            mean[i=shelli] = Scalar[Self.dtype]( sum[i=shelli]/weight_sum[i=shelli] )
+        var mean = Image(sizes=Vec[1](x=len(shells)), fill=Scalar[Self.dtype](0.0))
+        for shelli in range(len(shells)):
+            var w = weight_sum[i=shelli]
+            if w != 0:
+                mean[i=shelli] = Scalar[Self.dtype]( sum[i=shelli]/w )
         
         return mean^
 
