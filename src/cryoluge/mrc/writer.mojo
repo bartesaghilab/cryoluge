@@ -84,8 +84,8 @@ struct OwnedMrcWriter[
         self._inner = _Inner()
 
     @staticmethod
-    def open(path: String, mode: String) raises -> OwnedMrcWriter[OwnedFileWriter]:
-        return OwnedMrcWriter(OwnedFileWriter.open(path, mode))
+    def open(path: String, *, append: Bool = False) raises -> OwnedMrcWriter[OwnedFileWriter]:
+        return OwnedMrcWriter(OwnedFileWriter.open(path, append=append))
 
     def close(var self):
         # nothing else needed here: just deinit self

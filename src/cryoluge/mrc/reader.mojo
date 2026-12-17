@@ -42,7 +42,8 @@ struct MrcReader[
 
 
 struct OwnedMrcReader[
-    R: BinaryReader & Movable & Deinitable
+    R: BinaryReader & Movable & Deinitable = OwnedFileReader
+    # NOTE: need default values for all parameters here, so `open` is ergonomic
 ](Movable):
     var _reader: Self.R
     var _inner: _Inner

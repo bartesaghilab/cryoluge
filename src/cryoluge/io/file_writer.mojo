@@ -51,7 +51,8 @@ struct OwnedFileWriter(
     var _inner: _Inner
 
     @staticmethod
-    def open(path: String, mode: String) raises -> Self:
+    def open(path: String, *, append: Bool = False) raises -> Self:
+        var mode = 'a' if append else 'w'
         return Self(open(path, mode))
 
     def __init__(out self, var fh: FileHandle, *, buf_size: Int = DEFAULT_BUF_SIZE):
